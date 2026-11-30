@@ -164,6 +164,7 @@ smtp_secure_mode: $SMTP_SECURE_MODE
 smtp_verify_hostname: $SMTP_VERIFY_HOSTNAME
 smtp_verify_cert: $SMTP_VERIFY_CERT
 configuration: python:mailman.config.exim4
+message_instance: yes
 
 EOF
 
@@ -194,6 +195,7 @@ verp_personalized_deliveries: ${VERP_DELIVERIES:-no}
 verp_delivery_interval: ${VERP_INTERVAL:-0}
 max_recipients: ${MAX_RECIPIENTS:-150}
 max_delivery_threads: 10
+message_instance: yes
 
 
 
@@ -349,6 +351,30 @@ EOF
 else
 
 echo "GLOBAL_ALLOWLIST_FQDN not defined, skipping IETF styles plugin..."
+
+fi
+
+if [[ -v UNWRAP_DOMAINS ]]; then
+
+echo "UNWRAP_DOMAINS found, setting up IETF unwrap plugin..."
+
+cat > /etc/mailman-ietf-unwrap.cfg <<EOF
+[general]
+wrap_domains: $UNWRAP_DOMAINS
+EOF
+
+cat >> /etc/mailman.cfg << EOF
+[plugin.ietf_unwrap]
+class: mailman_ietf_unwrap.plugin.IETFUnwrapPlugin
+enabled: yes
+component_package: mailman_ietf_unwrap
+configuration: /etc/mailman-ietf-unwrap.cfg
+
+EOF
+
+else
+
+echo "UNWRAP_DOMAINS not defined, skipping IETF unwrap plugin..."
 
 fi
 
