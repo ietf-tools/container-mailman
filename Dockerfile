@@ -2,7 +2,7 @@ FROM alpine:3.24
 
 USER root
 
-ENV MAILMAN_VERSION git+https://github.com/ietf-tools/mailman.git@d77207464f5dc8e137e7efff9214af1887dcf736
+ENV MAILMAN_VERSION git+https://github.com/ietf-tools/mailman.git@3740bb08646152f52a4b037182cdbb4c0394f766
 ENV MAILARCHIVE_VERSION git+https://github.com/ietf-tools/mailman-mailarchive.git@main
 ENV IETF_STYLES_VERSION git+https://github.com/ietf-tools/mailman-ietf-styles.git@main
 ENV IETF_UNWRAP_VERSION git+https://github.com/ietf-tools/mailman-ietf-unwrap.git@main
