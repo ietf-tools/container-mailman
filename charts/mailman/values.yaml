@@ -8,6 +8,20 @@ mailman:
     # These are based off UTC,
     admin_notify: "0 9 * * *"
     digest_periodic: "0 10 * * *"
+  # Rotate the logs in var/logs by size, in a sidecar of their own: a log
+  # past maxBytes is copied to <log>.1 and truncated in place, and the copy
+  # before it is compressed.  Copy and truncate, because mailman keeps its
+  # logs open and only reopens them when the master (in another container)
+  # is signalled.  A few lines written between the copy and the truncation
+  # are lost.  A rotation is skipped while the volume has less than twice
+  # the log's size free.
+  logRotate:
+    enabled: true
+    maxBytes: 104857600
+    # compressed copies kept, besides <log>.1
+    keep: 7
+    # seconds between size checks
+    interval: 600
   dbUrl:
     existingSecretName: db-app
     existingSecretKey: uri
@@ -227,6 +241,19 @@ filebeat:
   logstashTags:
     - mailman
     - k8s
+  # The registry, which records how far each file has been read.  It must be
+  # on the data volume (mounted at /var here), or every restart sends every
+  # log file again from the start.
+  dataPath: /var/filebeat
+  # The entrypoint chowns the whole data volume to mailman at every start,
+  # the registry included, so filebeat runs as mailman (uid 100, group
+  # nogroup in the image) to keep writing it
+  securityContext:
+    runAsUser: 100
+    runAsGroup: 65533
   filePaths:
     - /var/logs/*.log
+    # the uncompressed copy of a rotated log (mailman.logRotate): filebeat
+    # knows it by its fingerprint and reads on from where it had got to
+    - /var/logs/*.log.1
 
