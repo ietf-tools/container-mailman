@@ -534,7 +534,15 @@ else
   echo "Directory $VAR_DIR already exists."
 fi
 
-chown -R mailman $VAR_DIR
+# Only chown what is not mailman's already.  A recursive chown rewrites every
+# inode even when the owner does not change, and on a volume holding hundreds
+# of thousands of messages that saturates the disk for minutes at every
+# start, here and in the cron sidecar, stalling the REST API meanwhile.
+# So look only at $VAR_DIR and the entries directly in it: if $VAR_DIR is not
+# mailman's, -prune stops there and the whole tree is chowned once; if it is,
+# only the top-level entries that are not mailman's are chowned.  Something
+# created as root further down is not found: chown that by hand.
+find "$VAR_DIR" -maxdepth 1 ! -user mailman -prune -exec chown -R mailman {} +
 
 # Generate the LMTP files for postfix if needed.
 su-exec mailman mailman aliases
