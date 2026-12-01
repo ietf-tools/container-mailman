@@ -1,6 +1,11 @@
 mailman:
   site_owner: me@myhost.com
   hostname: mailman
+  # The image's mailman user (the uid is pinned in the Dockerfile; the
+  # group is nogroup).  The filebeat and log-rotate sidecars run as it: the
+  # entrypoint makes the data volume mailman's at every start
+  uid: 102
+  gid: 65533
   exporter:
     enabled: true
   cron:
@@ -244,14 +249,11 @@ filebeat:
   # The registry, which records how far each file has been read.  It must be
   # on the data volume (mounted at /var here), or every restart sends every
   # log file again from the start.
+  # filebeat runs as mailman (mailman.uid): the volume's root is mailman's,
+  # so it can create the directory, and the entrypoint, which chowns to
+  # mailman whatever at the top of the volume is not mailman's, leaves the
+  # registry alone
   dataPath: /var/filebeat
-  # At every start the entrypoint chowns to mailman whatever at the top of
-  # the data volume is not mailman's, so a registry filebeat made as itself
-  # would be taken from it: filebeat runs as mailman (uid 100, group
-  # nogroup in the image), which also lets it create the directory
-  securityContext:
-    runAsUser: 100
-    runAsGroup: 65533
   filePaths:
     - /var/logs/*.log
     # the uncompressed copy of a rotated log (mailman.logRotate): filebeat
