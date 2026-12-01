@@ -245,9 +245,10 @@ filebeat:
   # on the data volume (mounted at /var here), or every restart sends every
   # log file again from the start.
   dataPath: /var/filebeat
-  # The entrypoint chowns the whole data volume to mailman at every start,
-  # the registry included, so filebeat runs as mailman (uid 100, group
-  # nogroup in the image) to keep writing it
+  # At every start the entrypoint chowns to mailman whatever at the top of
+  # the data volume is not mailman's, so a registry filebeat made as itself
+  # would be taken from it: filebeat runs as mailman (uid 100, group
+  # nogroup in the image), which also lets it create the directory
   securityContext:
     runAsUser: 100
     runAsGroup: 65533
