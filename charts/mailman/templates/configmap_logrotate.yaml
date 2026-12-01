@@ -1,0 +1,64 @@
+{{- if .Values.mailman.logRotate.enabled -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mailman.fullname" . }}-logrotate
+data:
+  rotate-logs.sh: |
+    #!/bin/sh
+    # Rotate mailman's logs by size.  A log past MAX_BYTES is copied to
+    # <log>.1 and truncated in place: mailman keeps its logs open and only
+    # reopens them when the master is signalled, and the master runs in
+    # another container, so a renamed log would go on being written.  Logs
+    # are opened for appending, so writes start again at the beginning.
+    # <log>.1 stays uncompressed until the next rotation, so that filebeat,
+    # which knows a file by its first bytes, can read the rest of it; older
+    # copies are compressed, KEEP of them kept.
+    set -u
+    dir=${LOG_DIR:-/opt/mailman/var/logs}
+    max=${MAX_BYTES:?}
+    keep=${KEEP:-7}
+    interval=${INTERVAL:-600}
+
+    rotate() {
+        f=$1
+        size=$(stat -c %s "$f")
+        need_kb=$(( (size / 1024 + 1) * 2 ))
+        free_kb=$(df -Pk "$dir" | awk 'NR == 2 { print $4 }')
+        if [ "$free_kb" -lt "$need_kb" ]; then
+            echo "rotate-logs: not rotating $f ($size bytes): only ${free_kb}k free"
+            return
+        fi
+        rm -f "$f.$((keep + 1)).gz"
+        j=$keep
+        while [ "$j" -ge 2 ]; do
+            if [ -e "$f.$j.gz" ]; then
+                mv "$f.$j.gz" "$f.$((j + 1)).gz"
+            fi
+            j=$((j - 1))
+        done
+        if [ -e "$f.1" ]; then
+            if [ "$keep" -ge 1 ]; then
+                gzip -c "$f.1" > "$f.2.gz.tmp" && mv "$f.2.gz.tmp" "$f.2.gz"
+            fi
+            rm -f "$f.1"
+        fi
+        if cp -p "$f" "$f.1"; then
+            : > "$f"
+            echo "rotate-logs: rotated $f ($size bytes)"
+        else
+            rm -f "$f.1"
+            echo "rotate-logs: could not copy $f, left as it was"
+        fi
+    }
+
+    while :; do
+        for f in "$dir"/*.log; do
+            [ -f "$f" ] || continue
+            if [ "$(stat -c %s "$f")" -ge "$max" ]; then
+                rotate "$f"
+            fi
+        done
+        sleep "$interval"
+    done
+{{- end }}

@@ -313,6 +313,10 @@ spec:
           - -c
           - /etc/filebeat.yml
           - -e
+        {{- with .Values.filebeat.securityContext }}
+        securityContext:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
         volumeMounts:
           - name: data
             mountPath: /var
@@ -326,6 +330,32 @@ spec:
             subPath: ca.pem
             readOnly: true
           {{- end }}
+      {{- end }}
+      {{- if .Values.mailman.logRotate.enabled }}
+      # a loop rather than a cron job: busybox crond, running as mailman,
+      # cannot start jobs ("can't set groups")
+      - name: log-rotate
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        restartPolicy: Always
+        command: ["/bin/sh", "/etc/mailman-rotate-logs.sh"]
+        env:
+          - name: MAX_BYTES
+            value: "{{ int64 .Values.mailman.logRotate.maxBytes }}"
+          - name: KEEP
+            value: "{{ .Values.mailman.logRotate.keep }}"
+          - name: INTERVAL
+            value: "{{ .Values.mailman.logRotate.interval }}"
+        securityContext:
+          runAsUser: 100
+          runAsGroup: 65533
+        volumeMounts:
+          - name: data
+            mountPath: /opt/mailman/var
+          - name: logrotate
+            mountPath: /etc/mailman-rotate-logs.sh
+            subPath: rotate-logs.sh
+            readOnly: true
       {{- end }}
       volumes:
         - name: data
@@ -351,6 +381,12 @@ spec:
         - name: mailman-cron
           configMap:
             name: {{ include "mailman.fullname" . }}-cron
+            defaultMode: 0444
+        {{- end }}
+        {{- if .Values.mailman.logRotate.enabled }}
+        - name: logrotate
+          configMap:
+            name: {{ include "mailman.fullname" . }}-logrotate
             defaultMode: 0444
         {{- end }}
 

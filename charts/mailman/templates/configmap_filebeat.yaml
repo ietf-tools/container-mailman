@@ -5,6 +5,10 @@ metadata:
   name: {{ include "mailman.fullname" . }}-filebeat-config
 data:
   filebeat.yml: |
+    # the registry (how far each file has been read) lives on the data
+    # volume: anywhere else is lost at a restart, and filebeat then sends
+    # every log file again from the start
+    path.data: {{ .Values.filebeat.dataPath }}
     filebeat.inputs:
     - type: filestream
       tags:
