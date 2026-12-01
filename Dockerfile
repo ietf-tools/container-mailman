@@ -22,7 +22,7 @@ RUN apk update \
                    ${IETF_UNWRAP_VERSION} \
                    'importlib-resources<6.0.0' \
     && apk del build-deps \
-    && adduser -S mailman \
+    && adduser -S -u 102 mailman \
     && rm /etc/crontabs/root
 
 COPY docker-entrypoint.sh /usr/local/bin/

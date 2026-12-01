@@ -313,10 +313,9 @@ spec:
           - -c
           - /etc/filebeat.yml
           - -e
-        {{- with .Values.filebeat.securityContext }}
         securityContext:
-          {{- toYaml . | nindent 10 }}
-        {{- end }}
+          runAsUser: {{ .Values.mailman.uid }}
+          runAsGroup: {{ .Values.mailman.gid }}
         volumeMounts:
           - name: data
             mountPath: /var
@@ -347,8 +346,8 @@ spec:
           - name: INTERVAL
             value: "{{ .Values.mailman.logRotate.interval }}"
         securityContext:
-          runAsUser: 100
-          runAsGroup: 65533
+          runAsUser: {{ .Values.mailman.uid }}
+          runAsGroup: {{ .Values.mailman.gid }}
         volumeMounts:
           - name: data
             mountPath: /opt/mailman/var
