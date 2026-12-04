@@ -2,9 +2,9 @@ FROM alpine:3.24
 
 USER root
 
-ENV MAILMAN_VERSION git+https://github.com/ietf-tools/mailman.git@ea5337669835dee6b99fd991f15cf7565bfd5281
+ENV MAILMAN_VERSION git+https://github.com/ietf-tools/mailman.git@3db88be2c7a3084ebd50a4f2e2153313bb98595d
 ENV MAILARCHIVE_VERSION git+https://github.com/ietf-tools/mailman-mailarchive.git@main
-ENV IETF_STYLES_VERSION git+https://github.com/ietf-tools/mailman-ietf-styles.git@main
+ENV IETF_STYLES_VERSION git+https://github.com/ietf-tools/mailman-ietf-styles.git@1.1.0
 ENV IETF_UNWRAP_VERSION git+https://github.com/ietf-tools/mailman-ietf-unwrap.git@main
 
 RUN apk update \
