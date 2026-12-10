@@ -305,8 +305,10 @@ spec:
             readOnly: true
       {{- end }}
       {{- if .Values.filebeat.enabled }}
-      - name: filebeat
-        image: elastic/filebeat:{{ .Values.filebeat.filebeatVersion }}
+      # one filebeat per destination, so each one gets every log line
+      {{- range $d := (include "mailman.filebeatDestinations" . | fromYaml).destinations }}
+      - name: filebeat-{{ $d.name }}
+        image: elastic/filebeat:{{ $.Values.filebeat.filebeatVersion }}
         imagePullPolicy: IfNotPresent
         restartPolicy: Always
         args:
@@ -314,21 +316,27 @@ spec:
           - /etc/filebeat.yml
           - -e
         securityContext:
-          runAsUser: {{ .Values.mailman.uid }}
-          runAsGroup: {{ .Values.mailman.gid }}
+          runAsUser: {{ $.Values.mailman.uid }}
+          runAsGroup: {{ $.Values.mailman.gid }}
         volumeMounts:
           - name: data
             mountPath: /var
           - name: filebeat-config
             mountPath: /etc/filebeat.yml
-            subPath: filebeat.yml
+            subPath: {{ $d.name }}.yml
             readOnly: true
-          {{- if .Values.filebeat.tlsCA }}
-          - name: filebeat-ca
+          {{- if and $d.ssl.enabled $d.ssl.ca }}
+          - name: filebeat-config
             mountPath: /etc/filebeat/ca.pem
-            subPath: ca.pem
+            subPath: {{ $d.name }}-ca.pem
             readOnly: true
           {{- end }}
+          {{- if $d.ssl.existingSecret }}
+          - name: filebeat-{{ $d.name }}-tls
+            mountPath: /etc/filebeat/tls
+            readOnly: true
+          {{- end }}
+      {{- end }}
       {{- end }}
       {{- if .Values.mailman.logRotate.enabled }}
       # a loop rather than a cron job: busybox crond, running as mailman,
@@ -369,11 +377,21 @@ spec:
           configMap:
             name: {{ include "mailman.fullname" . }}-filebeat-config
             defaultMode: 0444
-        {{- if .Values.filebeat.tlsCA }}
-        - name: filebeat-ca
-          configMap:
-            name: {{ include "mailman.fullname" . }}-filebeat-ca
+        {{- range $d := (include "mailman.filebeatDestinations" . | fromYaml).destinations }}
+        {{- if $d.ssl.existingSecret }}
+        # the mTLS client certificate and key. Readable by all: filebeat
+        # runs as mailman and the pod sets no fsGroup, and only this
+        # destination's sidecar mounts it
+        - name: filebeat-{{ $d.name }}-tls
+          secret:
+            secretName: {{ $d.ssl.existingSecret }}
             defaultMode: 0444
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+        {{- end }}
         {{- end }}
         {{- end }}
         {{- if .Values.mailman.cron.enabled }}

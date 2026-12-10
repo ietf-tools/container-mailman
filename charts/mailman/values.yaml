@@ -238,11 +238,36 @@ persistence:
 
 filebeat:
   enabled: false
-  tlsCA: false
   filebeatVersion: 9.3.3
   loggingHostname: my-mailman
+  # The Logstash servers to send the logs to. Each destination gets its own
+  # filebeat sidecar (filebeat-<name>), so every one receives every log
+  # line, and one that is down holds back only its own sidecar.
+  #   - name: logstash           # lowercase letters, digits and '-', at most
+  #                              # 40 characters; unique
+  #     host: 192.0.2.10
+  #     port: 5044               # default 5044
+  #     ssl:
+  #       enabled: true          # default false
+  #       verificationMode: full # full (default), strict, certificate or none
+  #       ca: |                  # PEM of the CA that signed the server's
+  #         -----BEGIN CERTIFICATE-----   # certificate; empty: the system CAs
+  #         ...
+  #       existingSecret: logstash-client # for mTLS: a Secret holding the
+  #                              # client certificate and key as tls.crt and
+  #                              # tls.key (a kubernetes.io/tls Secret)
+  #     dataPath: /var/filebeat  # this destination's registry; default
+  #                              # <dataPath>-<name>. Moving the server the
+  #                              # old values named into this list, give it
+  #                              # dataPath: /var/filebeat to keep its place
+  #                              # in the logs
+  # When empty, logstashHost, logstashPort and tlsCA below make one
+  # destination named "logstash", whose registry is dataPath itself.
+  destinations: []
+  # Deprecated: use destinations. Read only when destinations is empty.
   logstashHost: 127.0.0.1
   logstashPort: 5044
+  tlsCA: false
   logstashTags:
     - mailman
     - k8s
@@ -252,7 +277,9 @@ filebeat:
   # filebeat runs as mailman (mailman.uid): the volume's root is mailman's,
   # so it can create the directory, and the entrypoint, which chowns to
   # mailman whatever at the top of the volume is not mailman's, leaves the
-  # registry alone
+  # registry alone.
+  # Each destination has its own registry: <dataPath>-<name> unless it sets
+  # dataPath (see destinations)
   dataPath: /var/filebeat
   filePaths:
     - /var/logs/*.log
