@@ -2,6 +2,16 @@ apiVersion: v1
 entries:
   mailman:
   - apiVersion: v2
+    appVersion: 1.2.0
+    created: "2026-12-10T19:37:20.154389577Z"
+    description: IETF mailman deployment for kubernetes
+    digest: d2c81aa78163a61c5270e5e50fd1992d18f412ac5cf82ba4d44d8bc5773b6d29
+    name: mailman
+    type: application
+    urls:
+    - https://github.com/ietf-tools/container-mailman/releases/download/1.2.0/mailman-1.2.0.tgz
+    version: 1.2.0
+  - apiVersion: v2
     appVersion: 1.1.5
     created: "2026-12-04T04:06:22.086345151Z"
     description: IETF mailman deployment for kubernetes
@@ -291,4 +301,4 @@ entries:
     urls:
     - https://github.com/ietf-tools/container-mailman/releases/download/mailman-1.0.0/mailman-1.0.0.tgz
     version: 1.0.0
-generated: "2026-12-04T04:06:22.086520642Z"
+generated: "2026-12-10T19:37:20.15335181Z"
