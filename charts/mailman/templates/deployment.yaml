@@ -351,7 +351,7 @@ spec:
         volumeMounts:
           - name: data
             mountPath: /opt/mailman/var
-      # one vector for every destination: each has its own disk buffer
+      # one vector for every destination, each with its own memory buffer
       - name: vector
         image: "{{ .Values.vector.image.repository }}:{{ .Values.vector.image.tag }}"
         imagePullPolicy: {{ .Values.vector.image.pullPolicy }}
@@ -367,7 +367,7 @@ spec:
           {{- toYaml . | nindent 10 }}
         {{- end }}
         volumeMounts:
-          # the logs, and vector's checkpoints and buffers, on the data volume
+          # the logs, and vector's checkpoints, on the data volume
           - name: data
             mountPath: /var
           - name: vector-config
