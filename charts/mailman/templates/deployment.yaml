@@ -304,7 +304,7 @@ spec:
             subPath: mailman
             readOnly: true
       {{- end }}
-      {{- if .Values.filebeat.enabled }}
+      {{- if include "mailman.filebeatOn" . }}
       # one filebeat per destination, so each one gets every log line
       {{- range $d := (include "mailman.filebeatDestinations" . | fromYaml).destinations }}
       - name: filebeat-{{ $d.name }}
@@ -337,6 +337,56 @@ spec:
             readOnly: true
           {{- end }}
       {{- end }}
+      {{- end }}
+      {{- if .Values.vector.enabled }}
+      # vector does not create its data directory: make it on the data
+      # volume, as mailman, before vector starts
+      - name: vector-data-dir
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        imagePullPolicy: {{ .Values.image.pullPolicy }}
+        command: ["mkdir", "-p", "/opt/mailman/var{{ trimPrefix "/var" .Values.vector.dataPath }}"]
+        securityContext:
+          runAsUser: {{ .Values.mailman.uid }}
+          runAsGroup: {{ .Values.mailman.gid }}
+        volumeMounts:
+          - name: data
+            mountPath: /opt/mailman/var
+      # one vector for every destination: each has its own disk buffer
+      - name: vector
+        image: "{{ .Values.vector.image.repository }}:{{ .Values.vector.image.tag }}"
+        imagePullPolicy: {{ .Values.vector.image.pullPolicy }}
+        restartPolicy: Always
+        args:
+          - --config
+          - /etc/vector/vector.yaml
+        securityContext:
+          runAsUser: {{ .Values.mailman.uid }}
+          runAsGroup: {{ .Values.mailman.gid }}
+        {{- with .Values.vector.resources }}
+        resources:
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        volumeMounts:
+          # the logs, and vector's checkpoints and buffers, on the data volume
+          - name: data
+            mountPath: /var
+          - name: vector-config
+            mountPath: /etc/vector/vector.yaml
+            subPath: vector.yaml
+            readOnly: true
+          {{- range $d := (include "mailman.vectorDestinations" . | fromYaml).destinations }}
+          {{- if and $d.ssl.enabled $d.ssl.ca }}
+          - name: vector-config
+            mountPath: /etc/vector/ca/{{ $d.name }}.pem
+            subPath: {{ $d.name }}-ca.pem
+            readOnly: true
+          {{- end }}
+          {{- if $d.ssl.existingSecret }}
+          - name: vector-{{ $d.name }}-tls
+            mountPath: /etc/vector/tls/{{ $d.name }}
+            readOnly: true
+          {{- end }}
+          {{- end }}
       {{- end }}
       {{- if .Values.mailman.logRotate.enabled }}
       # a loop rather than a cron job: busybox crond, running as mailman,
@@ -372,7 +422,7 @@ spec:
         {{- else }}
           emptyDir: {}
         {{- end }}
-        {{- if .Values.filebeat.enabled }}
+        {{- if include "mailman.filebeatOn" . }}
         - name: filebeat-config
           configMap:
             name: {{ include "mailman.fullname" . }}-filebeat-config
@@ -383,6 +433,27 @@ spec:
         # runs as mailman and the pod sets no fsGroup, and only this
         # destination's sidecar mounts it
         - name: filebeat-{{ $d.name }}-tls
+          secret:
+            secretName: {{ $d.ssl.existingSecret }}
+            defaultMode: 0444
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+        {{- end }}
+        {{- end }}
+        {{- end }}
+        {{- if .Values.vector.enabled }}
+        - name: vector-config
+          configMap:
+            name: {{ include "mailman.fullname" . }}-vector-config
+            defaultMode: 0444
+        {{- range $d := (include "mailman.vectorDestinations" . | fromYaml).destinations }}
+        {{- if $d.ssl.existingSecret }}
+        # the mTLS client certificate and key. Readable by all, as for
+        # filebeat: vector runs as mailman and the pod sets no fsGroup
+        - name: vector-{{ $d.name }}-tls
           secret:
             secretName: {{ $d.ssl.existingSecret }}
             defaultMode: 0444
