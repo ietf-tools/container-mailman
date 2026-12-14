@@ -1,0 +1,15 @@
+{{- if .Values.vector.enabled -}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "mailman.fullname" . }}-vector-config
+data:
+  vector.yaml: |
+    {{- include "mailman.vectorConfig" . | nindent 4 }}
+  {{- range $d := (include "mailman.vectorDestinations" . | fromYaml).destinations }}
+  {{- if and $d.ssl.enabled $d.ssl.ca }}
+  {{ $d.name }}-ca.pem: |
+    {{- $d.ssl.ca | nindent 4 }}
+  {{- end }}
+  {{- end }}
+{{- end }}
